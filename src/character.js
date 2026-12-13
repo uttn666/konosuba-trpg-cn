@@ -12,12 +12,14 @@ export const RACE_BASE = {
 export const LIFESTYLES = ['马厩生活', '野营生活', '普通生活', '舒适生活', '奢侈生活']
 export const ALLOC_POINTS = 5
 
+const fromPairs = pairs => pairs.reduce((o, [k, v]) => { o[k] = v; return o }, {})
+
 export function newCharacter() {
   return reactive({
     meta: { name: '', player: '', age: '', gender: '', expUsed: '', level: 1 },
     race: '', cls: '', prevCls: '',
     appearance: { height: '', hair: '', eyes: '', hairstyle: '', skin: '' },
-    abil: Object.fromEntries(ABILS.map(a => [a, { raceMod: 0, alloc: 0, misc: 0 }])),
+    abil: fromPairs(ABILS.map(a => [a, { raceMod: 0, alloc: 0, misc: 0 }])),
     skills: [], // {...skill, sl}
     equip: { rightHand: null, leftHand: null, head: null, body: null, other: null, accessory: null },
     items: ['', '', '', '', '', ''], money: 500,
@@ -83,9 +85,9 @@ export function makeStats(ch, classes, items) {
     const lv = Math.max(1, parseInt(ch.meta.level) || 1)
     const em = equipMods(ch)
     // 官方公式（p118-124）：能力值 = 属性加成(÷3) + 职业修正
-    const bonus = Object.fromEntries(ABILS.map(a => [a, abilBonus(ch, a)]))
-    const final = Object.fromEntries(ABILS.map(a => [a, abilFinal(ch, a)]))
-    const ab = Object.fromEntries(ABILS.map(a => [a, bonus[a] + (c ? (c[a] || 0) : 0)]))
+    const bonus = fromPairs(ABILS.map(a => [a, abilBonus(ch, a)]))
+    const final = fromPairs(ABILS.map(a => [a, abilFinal(ch, a)]))
+    const ab = fromPairs(ABILS.map(a => [a, bonus[a] + (c ? (c[a] || 0) : 0)]))
     // 最大HP = 基础力量值 + 职业起始HP + HP成长×(CL−1)（p118/p242）
     // 最大MP = 基础精神值 + 职业起始MP + MP成长×(CL−1)
     const hpMax = c && !c.advanced ? ab.STR + c.hp0 + c.hpGain * (lv - 1) : null

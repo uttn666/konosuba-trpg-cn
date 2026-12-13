@@ -13,23 +13,24 @@ import Wizard from './components/Wizard.vue'
 import SheetA4 from './components/SheetA4.vue'
 import ModText from './components/ModText.vue'
 import { newCharacter, makeStats } from './character.js'
+import { storeGet, storeSet, storeJSON } from './storage.js'
 
 /* ---------- 全局状态 ---------- */
-const theme = ref(localStorage.getItem('kt-theme') || 'light')
-const mode = ref(localStorage.getItem('kt-mode') || 'player')
+const theme = ref(storeGet('kt-theme', 'light'))
+const mode = ref(storeGet('kt-mode', 'player'))
 const view = ref('skills')
 
 /* ---------- 角色创建 ---------- */
 const ch = newCharacter()
-try { const saved = localStorage.getItem('kt-character'); if (saved) Object.assign(ch, JSON.parse(saved)) } catch (e) {}
-watch(ch, () => { try { localStorage.setItem('kt-character', JSON.stringify(ch)) } catch (e) {} }, { deep: true })
+try { const saved = storeGet('kt-character'); if (saved) Object.assign(ch, JSON.parse(saved)) } catch (e) {}
+watch(ch, () => { storeSet('kt-character', JSON.stringify(ch)) }, { deep: true })
 const stats = makeStats(ch, classes, items)
 const showPrint = ref(false)
 const showAbout = ref(false)
 const navOpen = ref(false)
 function onKtClosePrint(){ showPrint.value = false }
-function toggleTheme(){ theme.value = theme.value === 'dark' ? 'light' : 'dark'; localStorage.setItem('kt-theme', theme.value) }
-function setMode(m){ mode.value = m; localStorage.setItem('kt-mode', m) }
+function toggleTheme(){ theme.value = theme.value === 'dark' ? 'light' : 'dark'; storeSet('kt-theme', theme.value) }
+function setMode(m){ mode.value = m; storeSet('kt-mode', m) }
 
 /* ---------- 导航 ---------- */
 const NAV = [
@@ -175,7 +176,7 @@ function chapterOf(sec){ return chapters.find(c => c.sections.some(x => x.i === 
 const anchorIdx = ref(Math.max(0, chapters.indexOf(chapterOf(rulebook.find(s => s.id === 'char-overview') || rulebook[0]))))
 const renderedCount = ref(1)
 const renderedChapters = computed(() => chapters.slice(anchorIdx.value, anchorIdx.value + renderedCount.value))
-const renderedSections = computed(() => renderedChapters.value.flatMap(c => c.sections))
+const renderedSections = computed(() => renderedChapters.value.reduce((a, c) => a.concat(c.sections), []))
 const curSec = ref(null)
 const headChapter = computed(() => curSec.value ? chapterOf(curSec.value) : chapters[anchorIdx.value])
 const curSecTitle = computed(() => curSec.value ? curSec.value.title : '')
@@ -249,13 +250,13 @@ const visibleMods = computed(() => modSeries.value === 'all' ? modsList : modsLi
 const curModId = ref(modsList[0] ? modsList[0].id : '')
 const curMod = computed(() => modsList.find(m => m.id === curModId.value) || modsList[0] || null)
 function jp(x, d){ try { const v = JSON.parse(x); return v || d } catch (e) { return d } }
-const modProgress = reactive(jp(localStorage.getItem('kt-mod-progress'), {}))
-const stageOpenMap = reactive(jp(localStorage.getItem('kt-stage-open'), {}))
+const modProgress = reactive(storeJSON('kt-mod-progress', {}))
+const stageOpenMap = reactive(storeJSON('kt-stage-open', {}))
 function stageDone(mid, i){ const a = modProgress[mid] || (modProgress[mid] = []); return !!a[i] }
-function toggleStageDone(mid, i){ const a = modProgress[mid] || (modProgress[mid] = []); a[i] = !a[i]; localStorage.setItem('kt-mod-progress', JSON.stringify(modProgress)) }
+function toggleStageDone(mid, i){ const a = modProgress[mid] || (modProgress[mid] = []); a[i] = !a[i]; storeSet('kt-mod-progress', JSON.stringify(modProgress)) }
 function stageDoneCount(m){ return m.stages.filter((_, i) => stageDone(m.id, i)).length }
 function stageIsOpen(mid, i){ const a = stageOpenMap[mid] || (stageOpenMap[mid] = []); return a[i] !== undefined ? !!a[i] : i < 2 }
-function toggleStageOpen(mid, i){ const a = stageOpenMap[mid] || (stageOpenMap[mid] = []); a[i] = !stageIsOpen(mid, i); localStorage.setItem('kt-stage-open', JSON.stringify(stageOpenMap)) }
+function toggleStageOpen(mid, i){ const a = stageOpenMap[mid] || (stageOpenMap[mid] = []); a[i] = !stageIsOpen(mid, i); storeSet('kt-stage-open', JSON.stringify(stageOpenMap)) }
 function findEnemy(name){ return enemies.find(e => e.name === name) }
 function encName(b){ if (b.enemyRef) return b.enemyRef; const m = curMod.value && curMod.value.monsters[b.monster]; return m ? m.name : b.monster }
 function encMeta(b){
@@ -274,7 +275,7 @@ const searchOpen = ref(false)
 const query = ref('')
 const searchInput = ref(null)
 const activeIdx = ref(0)
-const searchHistory = ref((() => { const v = jp(localStorage.getItem('kt-search-history'), []); return Array.isArray(v) ? v : [] })())
+const searchHistory = ref((() => { const v = storeJSON('kt-search-history', []); return Array.isArray(v) ? v : [] })())
 const STATIC_RULES = [
   { g: '规则', t: '对抗判定：平局时反应方优先（反应方优先规则）', ref: 'p206', secId: 'rules-opposed' },
   { g: '规则', t: '全力移动 = 移动力 + 5 米', ref: 'p227', secId: 'combat-actions' },
@@ -330,7 +331,7 @@ const searchIndex = computed(() => {
   for (const m of modsList) {
     for (let i = 0; i < m.stages.length; i++) {
       const st = m.stages[i]
-      const body = st.blocks.map(b => b.text || b.title || (b.rows ? b.rows.flat().join(' ') : '')).filter(Boolean).join(' ')
+      const body = st.blocks.map(b => b.text || b.title || (b.rows ? b.rows.reduce((a, r) => a.concat(r), []).join(' ') : '')).filter(Boolean).join(' ')
       push('模组', st.title, [m.title, st.tag].filter(Boolean).join(' · '), body, '', 'mods', { mid: m.id, stage: i }, m.meta.series || '')
     }
   }
@@ -389,7 +390,7 @@ function openSearch(){
 function rememberSearch(q){
   if (!q) return
   searchHistory.value = [q, ...searchHistory.value.filter(x => x !== q)].slice(0, 6)
-  try { localStorage.setItem('kt-search-history', JSON.stringify(searchHistory.value)) } catch (e) {}
+  storeSet('kt-search-history', JSON.stringify(searchHistory.value))
 }
 function moveActive(d){
   const n = searchResults.value.length
@@ -422,7 +423,7 @@ function flashData(attr, val){
 function openSearchStage(mid, i){
   const a = stageOpenMap[mid] || (stageOpenMap[mid] = [])
   a[i] = true
-  try { localStorage.setItem('kt-stage-open', JSON.stringify(stageOpenMap)) } catch (e) {}
+  storeSet('kt-stage-open', JSON.stringify(stageOpenMap))
 }
 function onSearchHit(item){
   if (!item) return

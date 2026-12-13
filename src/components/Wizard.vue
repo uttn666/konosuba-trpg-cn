@@ -6,14 +6,15 @@ import homebrewData from '../data/skills_homebrew.json'
 import classesData from '../data/classes.json'
 import itemsData from '../data/items.json'
 import lifepath from '../data/lifepath.json'
+import { storeGet, storeSet } from '../storage.js'
 
 const props = defineProps({ ch: Object, stats: Object })
 const emit = defineEmits(['finish'])
 
 const KIND_LABEL = { racial: '种族', class: '职业', advanced: '上位职业', general: '通用', spell: '法术', passive: '被动', homebrew: 'AR2E 扩展' }
 const STEPS = ['① 概念', '② 种族', '③ 职业', '④ 生命轨迹', '⑤ 技能', '⑥ 属性值', '⑦ 装备', '⑧ 细节']
-const step = ref(Math.min(8, Math.max(1, parseInt(localStorage.getItem('kt-wiz-step')) || 1)))
-watch(step, v => { try { localStorage.setItem('kt-wiz-step', v) } catch (e) {} })
+const step = ref(Math.min(8, Math.max(1, parseInt(storeGet('kt-wiz-step')) || 1)))
+watch(step, v => { storeSet('kt-wiz-step', v) })
 const RACES = Object.keys(RACE_BASE)
 function raceSkillCount(r) {
   const all = skillsData.filter(s => s.kind === 'racial' && s.cls === r)
@@ -67,8 +68,8 @@ const goalTable = computed(() => lifepath.find(t => t.key === 'goal'))
 /* ⑤ 技能（卡片 + 上限） */
 const skTab = ref('class')
 const skillDetail = ref(null)
-const includeHb = ref(localStorage.getItem('kt-wiz-hb') !== '0')
-watch(includeHb, v => { try { localStorage.setItem('kt-wiz-hb', v ? '1' : '0') } catch (e) {} })
+const includeHb = ref(storeGet('kt-wiz-hb') !== '0')
+watch(includeHb, v => { storeSet('kt-wiz-hb', v ? '1' : '0') })
 const skillSearch = ref('')
 function dedupe(list) {
   const seen = new Set()
@@ -162,17 +163,17 @@ const STAT_COLS = {
   accessories: ['价格', '效果'],
 }
 function catRows(cat) {
-  return (itemsData[cat] || []).flatMap(t => t.rows.map(r => {
+  return (itemsData[cat] || []).reduce((a, t) => a.concat(t.rows.map(r => {
     const f = {}
     t.headers.forEach((h, i) => { f[h] = r.cells[i] ?? '' })
     const price = num(f['价格'])
     return { name: r.name, cat, headers: t.headers, cells: r.cells, price: price == null ? 0 : price, note: r.note || '' }
-  }))
+  })), [])
 }
 const eqOpen = ref('')
 const eqSearch = ref('')
 function slotOptions(slot) {
-  let list = SLOT_CATS[slot].flatMap(c => catRows(c))
+  let list = SLOT_CATS[slot].reduce((a, c) => a.concat(catRows(c)), [])
   if (eqSearch.value.trim()) {
     const q = eqSearch.value.trim().toLowerCase()
     list = list.filter(o => o.name.toLowerCase().includes(q))

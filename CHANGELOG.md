@@ -2,6 +2,29 @@
 
 本项目按「PC 端 / 移动端」分别发布，两个发行包的**程序内容相同**，仅打包形式不同。完整版本说明以本文件为准，GitHub Release 页面同步摘要。
 
+## v0.2.5 — 2026-12-13
+
+**主题：iOS 白屏兼容修复**
+
+### 修复
+
+- 所有 localStorage 读写改为安全封装：iOS 隐私模式 / 禁用网站数据时不再因异常导致整页白屏
+- 构建目标降至 ES2015，兼容较旧 iPhone / iPad 的 Safari
+- 移除 `Object.fromEntries`、`Array.prototype.flat/flatMap` 等较新 API，改用兼容写法
+- 增加启动失败兜底：脚本未启动时显示错误说明与修复入口，不再只有白屏
+- 新增 `?nosw=1` 修复入口：注销旧 Service Worker、清空本站缓存并自动重载
+- Service Worker 缓存升级到 v6
+
+### 使用（iOS 白屏时）
+
+1. 用 Safari 打开 `https://uttn666.github.io/konosuba-trpg-cn/app/?nosw=1`
+2. 等待自动重载；若仍白屏，按页面提示清除 `uttn666.github.io` 网站数据
+3. 重新打开正常地址并重新「添加到主屏幕」
+
+### 发布
+
+- `v0.2.5-pc` / `v0.2.5-android` / `v0.2.5-ios` 三端同步
+
 ## v0.2.4 — 2026-11-23
 
 **主题：全局搜索重做**
